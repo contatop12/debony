@@ -1,0 +1,64 @@
+/**
+ * Debony — Cloudflare Workers (Static Assets) + Worker mínimo (worker/index.ts).
+ *
+ * O site (site/, gerado por `npm run build`) sai direto da rede da Cloudflare,
+ * sem executar código nem contar como requisição de Worker. O Worker só roda em:
+ *   - /api/*  → POST /api/contact (formulário → webhook do n8n), o mesmo
+ *     api/contact.ts que a Vercel usa;
+ *   - o vídeo do hero (.mp4) → acrescenta o suporte a Range (206);
+ *   - endereços de pasta (/, /sobre-nos/, /sobre-nos) → serve o index.html da
+ *     pasta, sem redirecionar.
+ * Cabeçalhos e redirecionamentos: site/_headers e site/_redirects, gerados no
+ * build a partir do vercel.json (uma fonte só para as duas plataformas).
+ *
+ * Webhook do formulário (secret, nunca no repositório, que é público):
+ *   npx wrangler secret put CONTACT_WEBHOOK
+ *
+ * Publicar:  npm run cf:deploy   (build + verificação + upload)
+ * Testar:    npm run cf:dev      (runtime da Cloudflare em http://localhost:8787)
+ */
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "debony",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-14",
+  "compatibility_flags": [
+    // process.env com as variáveis e os secrets do Worker (é como api/contact.ts
+    // lê o CONTACT_WEBHOOK, igual na Vercel). Declarado de propósito: sem a
+    // flag na config, o Wrangler não ativa a camada Node no bundle e o
+    // process.env chega vazio.
+    "nodejs_compat",
+    // Navegação (Sec-Fetch-Mode: navigate) sem arquivo correspondente também
+    // chama o Worker, que resolve o index.html da pasta. Sem esta flag, o
+    // servidor de assets responderia 404 direto para /sobre-nos/.
+    "assets_navigation_has_no_effect"
+  ],
+
+  // Executado antes de `wrangler deploy`, `versions upload` e `dev`.
+  "build": { "command": "npm run build" },
+
+  "assets": {
+    "directory": "./site",
+    "binding": "ASSETS",
+    // /api/*: formulário. Vídeo do hero: o Worker acrescenta o suporte a Range
+    // (206) que o servidor de assets não tem e o Safari exige para <video>.
+    "run_worker_first": ["/api/*", "/assets/hero/*.mp4"],
+    // Os links entre páginas apontam para .../index.html. Com o padrão
+    // (auto-trailing-slash) cada clique viraria um 307 para .../; "none" serve o
+    // arquivo exato, e o Worker cobre os endereços de pasta.
+    "html_handling": "none",
+    // Sem página 404 própria no mirror: o Worker responde o 404 puro.
+    "not_found_handling": "none"
+  },
+
+  // Variáveis criadas no painel não somem no próximo deploy.
+  "keep_vars": true,
+
+  "observability": { "enabled": true },
+
+  // Domínio: www.debonyusinagem.com.br ainda aponta para a Vercel, e o DNS não
+  // está na Cloudflare. Até mudar, a URL de teste é <nome>.<subdominio>.workers.dev
+  // (fora dos buscadores pelo X-Robots-Tag do _headers).
+  "workers_dev": true,
+  "preview_urls": true
+}

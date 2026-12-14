@@ -4,11 +4,14 @@
  * O site de origem era WordPress e o Elementor postava em admin-ajax.php, que
  * não existe no estático. Esta função assume o envio.
  *
- * Projeto sem framework: a Vercel detecta `api/` na raiz e usa a assinatura
- * `export default { fetch }`, com Request/Response da Web API.
+ * Roda igual nas duas plataformas, com a assinatura `export default { fetch }`
+ * e Request/Response da Web API:
+ * - Cloudflare Workers: chamado por worker/index.ts; as variáveis chegam em
+ *   process.env (secrets do Worker: `npx wrangler secret put <NOME>`).
+ * - Vercel: detectado em `api/` na raiz (Project Settings > Environment Variables).
  *
- * Variáveis de ambiente (Project Settings > Environment Variables). É preciso
- * pelo menos um destino configurado — webhook ou Resend:
+ * Variáveis de ambiente. É preciso pelo menos um destino configurado —
+ * webhook ou Resend:
  *   CONTACT_WEBHOOK   URL que recebe o lead em JSON (n8n)
  *   RESEND_API_KEY    chave da API Resend, para também enviar por e-mail
  *   CONTACT_TO        destino do e-mail   (obrigatório com Resend)
@@ -171,8 +174,7 @@ export default {
             ...submission,
             ...attribution,
             received_at: new Date().toISOString(),
-            ip: firstIp(request.headers.get('x-forwarded-for')),
-            country: request.headers.get('x-vercel-ip-country'),
+            ...origemDoVisitante(request),
           }),
           signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
         }),
@@ -252,6 +254,20 @@ function cleanAttribution(value: unknown): Attribution {
     if (typeof v === 'string' && v.trim() !== '') out[key] = v.trim().slice(0, ATTRIBUTION_MAX);
   }
   return out;
+}
+
+/**
+ * IP e país do visitante, dos cabeçalhos que a própria plataforma preenche.
+ * Cada um só é lido onde a plataforma o sobrescreve: na Vercel, um visitante
+ * poderia mandar CF-Connecting-IP falso, e vice-versa. No Cloudflare Workers
+ * a requisição traz `cf` (dados da borda); na Vercel, não.
+ */
+function origemDoVisitante(request: Request): { ip: string | null; country: string | null } {
+  const h = request.headers;
+  if ('cf' in request && request.cf) {
+    return { ip: h.get('cf-connecting-ip'), country: h.get('cf-ipcountry') };
+  }
+  return { ip: firstIp(h.get('x-forwarded-for')), country: h.get('x-vercel-ip-country') };
 }
 
 /** x-forwarded-for pode trazer a cadeia de proxies; o cliente é o primeiro. */

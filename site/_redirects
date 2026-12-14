@@ -1,0 +1,9 @@
+# Gerado por tools/build.mjs a partir do vercel.json. Não editar: mude o vercel.json.
+/wp-admin / 308
+/wp-login.php / 308
+/feed / 308
+/comments/feed / 308
+/index.php / 308
+/home / 308
+/wp-admin/* / 308
+/feed/* / 308
