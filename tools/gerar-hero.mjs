@@ -174,6 +174,8 @@ async function gerarVideo(previa, dimensoes) {
   try {
     const entrada = join(tmp, 'previa.mp4');
     const saida = join(SAIDA, FUNDO.video.arquivo);
+    const cel = FUNDO.video.celular;
+    const saidaCelular = join(SAIDA, cel.arquivo);
     await writeFile(entrada, previa.get('video'));
 
     const probe = spawnSync(
@@ -201,7 +203,10 @@ async function gerarVideo(previa, dimensoes) {
       `[s4]trim=start_frame=0:end_frame=${FUSAO},setpts=PTS-STARTPTS[h]`,
       `[a][b]xfade=transition=fade:duration=${s(FUSAO)}:offset=${s(lenA - FUSAO)}[ab]`,
       `[ab][c]xfade=transition=fade:duration=${s(FUSAO)}:offset=${s(lenAB - FUSAO)}[abc]`,
-      `[abc][h]xfade=transition=fade:duration=${s(FUSAO)}:offset=${s(lenABC - FUSAO)},format=yuv420p[v]`,
+      `[abc][h]xfade=transition=fade:duration=${s(FUSAO)}:offset=${s(lenABC - FUSAO)},format=yuv420p,split=2[v][vc]`,
+      // Celular: faixa central do quadro (528 de altura, na proporção do recorte),
+      // ampliada para o tamanho final. Mesmo tratamento e mesmo loop do vídeo largo.
+      `[vc]crop=${Math.round((528 * cel.largura) / cel.altura)}:528:(iw-ow)/2:0,scale=${cel.largura}:${cel.altura}:flags=lanczos,format=yuv420p[cel]`,
     ].join(';');
 
     const ff = spawnSync(
@@ -211,6 +216,9 @@ async function gerarVideo(previa, dimensoes) {
         '-filter_complex', grafo, '-map', '[v]', '-an',
         '-c:v', 'libx264', '-preset', 'veryslow', '-crf', '24', '-profile:v', 'high', '-level', '4.0',
         '-r', String(FPS), '-movflags', '+faststart', saida,
+        '-map', '[cel]', '-an',
+        '-c:v', 'libx264', '-preset', 'veryslow', '-crf', '24', '-profile:v', 'high', '-level', '4.0',
+        '-r', String(FPS), '-movflags', '+faststart', saidaCelular,
       ],
       { encoding: 'utf8' },
     );
@@ -218,6 +226,7 @@ async function gerarVideo(previa, dimensoes) {
 
     const buf = await readFile(saida);
     dimensoes[FUNDO.video.arquivo] = { largura: 1200, altura: 528, bytes: buf.length };
+    dimensoes[cel.arquivo] = { largura: cel.largura, altura: cel.altura, bytes: (await readFile(saidaCelular)).length };
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }

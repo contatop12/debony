@@ -22,13 +22,13 @@ export const COPY = {
   // Mesmo destino do botão "Entre em contato" do cabeçalho: a página do formulário,
   // onde o envio vira lead com UTMs (src/attribution.ts + /api/contact).
   ctaPrincipalDestino: 'contato/index.html',
-  ctaSecundario: 'Explorar máquinas e peças',
 };
 
 /** Fundo do hero: foto da fábrica (DEBONY-006 na prévia) e o clipe de vídeo. */
 export const FUNDO = {
   foto: { fonte: 'previa:factory', desktop: [1280, 1800], mobile: { largura: 720, altura: 1200 } },
-  video: { fonte: 'previa:video', arquivo: 'fabrica.mp4' },
+  // celular: recorte central em retrato do mesmo vídeo, para telas até 780px.
+  video: { fonte: 'previa:video', arquivo: 'fabrica.mp4', celular: { arquivo: 'fabrica-celular.mp4', largura: 360, altura: 720 } },
 };
 
 /**

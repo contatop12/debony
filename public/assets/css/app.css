@@ -974,23 +974,6 @@ header.elementor.elementor-22.sticky {
   color: #fff;
 }
 
-.debony-hero a.debony-hero__secundario {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 0;
-  color: #dce6ff;
-  font-size: 15px;
-  font-weight: 600;
-  text-decoration: none;
-  text-underline-offset: 4px;
-}
-
-.debony-hero a.debony-hero__secundario:hover {
-  color: #fff;
-  text-decoration: underline;
-}
-
 .debony-hero a:focus-visible,
 .debony-hero button:focus-visible,
 .debony-hero .debony-vitrine:focus-visible {
@@ -1310,30 +1293,42 @@ header.elementor.elementor-22.sticky {
   display: none;
 }
 
-/* Tablet em pé e celular: tudo empilhado; sem vídeo (o JS nem pede o arquivo). */
+/*
+ * Tablet em pé e celular: tudo empilhado. O vídeo é o recorte em retrato
+ * (fabrica-celular.mp4, escolhido pelo JS). O véu é mais leve que no
+ * computador para a fábrica aparecer, mas fica mais denso atrás do texto
+ * (topo) do que atrás da vitrine, que tem fundo próprio.
+ */
 @media (max-width: 780px) {
   .debony-hero .debony-hero__conteudo {
     grid-template-columns: minmax(0, 1fr);
-    gap: 28px;
-    padding: 32px 0 40px;
+    gap: 26px;
+    padding: 28px 0 32px;
   }
 
   .debony-hero .debony-hero__titulo {
     max-width: 10.2em; /* 15ch da Montserrat */
-    margin-bottom: 18px;
+    margin-bottom: 16px;
+    text-shadow: 0 2px 18px #050b1666;
   }
 
   .debony-hero .debony-hero__descricao {
     margin-bottom: 24px;
+    text-shadow: 0 1px 12px #050b1680;
   }
 
   .debony-hero .debony-hero__veu {
-    background: linear-gradient(180deg, #081224eb, #081224b8 62%, #081224f0);
+    background: linear-gradient(180deg, #081224d1 0%, #081224c2 45%, #0812248c 70%, #081224d9 100%);
   }
 
-  .debony-hero .debony-hero__video,
+  /*
+   * Pausa do vídeo embaixo da vitrine, à esquerda (à direita fica o WhatsApp):
+   * no topo cobriria o título. Alvo de toque de 44px, com faixa própria.
+   */
   .debony-hero button.debony-hero__controle-video {
-    display: none;
+    bottom: 14px;
+    width: 44px;
+    height: 44px;
   }
 
   .debony-hero .debony-vitrine__palco {
@@ -1341,7 +1336,30 @@ header.elementor.elementor-22.sticky {
   }
 }
 
+@media (max-width: 780px) and (prefers-reduced-motion: no-preference) {
+  .debony-hero .debony-hero__conteudo {
+    padding-bottom: 72px;
+  }
+}
+
 @media (max-width: 480px) {
+  /*
+   * Título acompanha a largura: "peças sob desenho" (9,4em) cabe numa linha
+   * até 320px, e o título fica sempre em 3 linhas.
+   */
+  .debony-hero .debony-hero__titulo {
+    font-size: min(38px, 9.6vw);
+  }
+
+  /* Um CTA só, da largura da coluna: alvo grande para o polegar. */
+  .debony-hero a.debony-hero__cta {
+    display: block;
+    width: 100%;
+    padding: 15px 20px;
+    font-size: 17px;
+    text-align: center;
+  }
+
   .debony-hero .debony-vitrine__legenda {
     flex-direction: column;
     align-items: stretch;

@@ -340,7 +340,6 @@ function fundoHero(rel) {
 }
 
 const ICONES = {
-  seta: '<svg width="12" height="11" viewBox="0 0 12 11" fill="none" aria-hidden="true"><path d="M1 .5h10m0 0v10m0-10L1 10.5" stroke="currentColor" stroke-width="1.4"/></svg>',
   pausar: '<svg class="debony-icone-pausar" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 3h2.4v10H4.5zm4.6 0h2.4v10H9.1z" fill="currentColor"/></svg>',
   tocar: '<svg class="debony-icone-tocar" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 2.8 13 8l-8 5.2z" fill="currentColor"/></svg>',
   anterior: '<svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M15 9H3m0 0 5-5M3 9l5 5" stroke="currentColor" stroke-width="1.8"/></svg>',
@@ -360,6 +359,7 @@ function heroHtml(rel) {
   const dois = (n) => String(n).padStart(2, '0');
   const f = fundoHero(rel);
   const video = midiaHero(rel, FUNDO.video.arquivo);
+  const videoCelular = midiaHero(rel, FUNDO.video.celular.arquivo);
   const maior = f.desktop.at(-1);
 
   const img = (arquivo, alt) => {
@@ -397,7 +397,7 @@ function heroHtml(rel) {
 <source media="${f.mobileMedia}" srcset="${f.mobile}" width="${FUNDO.foto.mobile.largura}" height="${FUNDO.foto.mobile.altura}">
 <img class="debony-hero__foto" src="${f.desktopSrc}" srcset="${f.desktopSrcset}" sizes="100vw" width="${maior.largura}" height="${maior.altura}" alt="" fetchpriority="high">
 </picture>
-<video class="debony-hero__video" muted loop playsinline preload="none" disablepictureinpicture disableremoteplayback tabindex="-1" data-src="${video.url}"></video>
+<video class="debony-hero__video" muted loop playsinline preload="none" disablepictureinpicture disableremoteplayback tabindex="-1" data-src="${video.url}" data-src-celular="${videoCelular.url}"></video>
 </div>
 <div class="debony-hero__veu" data-fundo="escuro"></div>
 <div class="debony-hero__conteudo">
@@ -406,7 +406,6 @@ function heroHtml(rel) {
 <p class="debony-hero__descricao">${escapar(COPY.descricao)}</p>
 <div class="debony-hero__acoes">
 <a class="debony-hero__cta" href="${rel(COPY.ctaPrincipalDestino)}">${escapar(COPY.ctaPrincipal)}</a>
-<a class="debony-hero__secundario" href="#vitrine">${escapar(COPY.ctaSecundario)} ${ICONES.seta}</a>
 </div>
 </div>
 <section class="debony-vitrine" id="vitrine" tabindex="-1" aria-roledescription="carrossel" aria-label="Vitrine de máquinas e peças">
