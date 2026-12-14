@@ -106,6 +106,20 @@ const ehVideo = (url) => /\.mp4(\?|$)/.test(url);
 /** Nome do arquivo, sem a pasta e sem o ?v= de versão. */
 const nomeArquivo = (url) => url.split('/').pop().split('?')[0];
 
+/**
+ * Quando o vídeo foi pedido, em relação ao load. O Chrome só registra a entrada
+ * do .mp4 no Resource Timing quando o download termina, e com o CDN frio isso
+ * pode vir depois de o vídeo começar a tocar: espera a entrada aparecer.
+ */
+async function temposDoVideo(page) {
+  await esperarAte(page, () => performance.getEntriesByType('resource').some((r) => /\.mp4/.test(r.name)), undefined, 20000);
+  return page.evaluate(() => {
+    const nav = performance.getEntriesByType('navigation')[0];
+    const mp4 = performance.getEntriesByType('resource').find((r) => /\.mp4/.test(r.name));
+    return { load: nav.loadEventEnd, video: mp4?.startTime };
+  });
+}
+
 const browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new' });
 
 // ---------------------------------------------------------------------------
@@ -139,11 +153,7 @@ const browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new'
   // Vídeo
   check('vídeo toca no computador', await tocandoVideo(page));
   check('computador usa o vídeo largo', nomeArquivo((await video(page)).src ?? '') === 'fabrica.mp4', (await video(page)).src);
-  const tempos = await page.evaluate(() => {
-    const nav = performance.getEntriesByType('navigation')[0];
-    const mp4 = performance.getEntriesByType('resource').find((r) => /\.mp4/.test(r.name));
-    return { load: nav.loadEventEnd, video: mp4?.startTime };
-  });
+  const tempos = await temposDoVideo(page);
   check('vídeo pedido só depois do load', tempos.video > tempos.load, `load ${tempos.load.toFixed(0)}ms, vídeo ${tempos.video?.toFixed(0)}ms`);
   let v = await video(page);
   check('botão de pausa do vídeo visível e rotulado', v.botao && v.rotulo === 'Pausar vídeo de fundo');
@@ -381,11 +391,7 @@ const browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new'
   check('vídeo toca no celular', await tocandoVideo(page));
   const videos = pedidos.filter(ehVideo).map(nomeArquivo);
   check('celular pede só o recorte em retrato do vídeo', videos.length > 0 && videos.every((n) => n === 'fabrica-celular.mp4'), videos.join(', '));
-  const temposCel = await page.evaluate(() => {
-    const nav = performance.getEntriesByType('navigation')[0];
-    const mp4 = performance.getEntriesByType('resource').find((r) => /\.mp4/.test(r.name));
-    return { load: nav.loadEventEnd, video: mp4?.startTime };
-  });
+  const temposCel = await temposDoVideo(page);
   check('vídeo do celular pedido só depois do load', temposCel.video > temposCel.load, `load ${temposCel.load.toFixed(0)}ms, vídeo ${temposCel.video?.toFixed(0)}ms`);
   // O botão do vídeo fica num canto livre: não cobre texto, CTA nem vitrine.
   const sobreposto = await page.evaluate(() => {
