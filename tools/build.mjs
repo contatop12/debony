@@ -1,6 +1,7 @@
 /**
  * Build do deploy: compila o TypeScript, copia os assets próprios e aplica as
- * customizações nas páginas do mirror. Rotas e cabeçalhos vivem no vercel.json.
+ * customizações nas páginas do mirror. Rotas e cabeçalhos vivem no vercel.json,
+ * de onde também saem o _headers e o _redirects do Cloudflare Workers.
  *
  * Uso: node tools/build.mjs [--out site]
  */
@@ -92,6 +93,46 @@ async function validateVercelConfig(file) {
     for (const p of problemas) console.error(`  ${p}`);
     throw new Error('vercel.json seria recusado no deploy');
   }
+  return cfg;
+}
+
+/**
+ * Padrão de caminho do vercel.json → do Cloudflare (_headers/_redirects).
+ * Só os formatos usados aqui; outro formato falha o build em vez de virar uma
+ * regra que não casa com nada.
+ */
+function padraoCloudflare(source) {
+  if (source === '/(.*)') return '/*';
+  const cf = source.replace(/\/:path\*$/, '/*');
+  if (/[:()*]/.test(cf.replace(/\/\*$/, ''))) {
+    throw new Error(`vercel.json: padrão "${source}" sem tradução para o Cloudflare em tools/build.mjs`);
+  }
+  return cf;
+}
+
+/**
+ * Gera site/_headers e site/_redirects (Cloudflare Workers Static Assets) a
+ * partir do vercel.json, para as duas plataformas responderem igual. A
+ * Vercel ignora os dois arquivos.
+ */
+async function gerarRegrasCloudflare(cfg) {
+  const aviso = '# Gerado por tools/build.mjs a partir do vercel.json. Não editar: mude o vercel.json.';
+  const headers = [aviso, ''];
+  for (const regra of cfg.headers ?? []) {
+    headers.push(padraoCloudflare(regra.source));
+    for (const { key, value } of regra.headers) headers.push(`  ${key}: ${value}`);
+    headers.push('');
+  }
+  // URL de teste <nome>.<subdominio>.workers.dev e prévias de versão: fora dos
+  // buscadores, que já indexam o domínio de verdade.
+  headers.push('https://:worker.:subdominio.workers.dev/*', '  X-Robots-Tag: noindex', '');
+
+  // Regras fixas antes das com * (o Cloudflare avalia as fixas mais rápido).
+  const regras = (cfg.redirects ?? []).map((r) => `${padraoCloudflare(r.source)} ${r.destination} ${r.statusCode ?? (r.permanent ? 308 : 307)}`);
+  const redirects = [aviso, ...regras.filter((r) => !r.includes('*')), ...regras.filter((r) => r.includes('*'))];
+
+  await writeFile(join(OUT_DIR, '_headers'), headers.join('\n'));
+  await writeFile(join(OUT_DIR, '_redirects'), redirects.join('\n') + '\n');
 }
 
 /** Versão curta pelo conteúdo, para furar o cache imutável de /assets quando o arquivo muda. */
@@ -527,9 +568,10 @@ async function main() {
   });
   const bundleBytes = Object.values(result.metafile.outputs).reduce((n, o) => n + o.bytes, 0);
 
-  // 2. CSS próprio para a raiz do output; rotas e cabeçalhos vêm do vercel.json.
+  // 2. CSS próprio para a raiz do output; rotas e cabeçalhos vêm do vercel.json
+  //    (na Vercel, direto; no Cloudflare, pelo _headers e _redirects gerados).
   await cp('public', OUT_DIR, { recursive: true });
-  await validateVercelConfig('vercel.json');
+  await gerarRegrasCloudflare(await validateVercelConfig('vercel.json'));
 
   // 3. Customizações pedidas pelo cliente, antes de injetar os assets.
   await aplicarCustomizacoes();

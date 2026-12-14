@@ -1,0 +1,10 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2022"],
+    // Runtime do Workers (gerado por `npm run cf:types`) + Node para o process.env
+    // de api/contact.ts, que o Worker importa.
+    "types": ["node"]
+  },
+  "include": ["worker/**/*.ts"]
+}

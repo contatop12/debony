@@ -11,9 +11,11 @@ TypeScript: um bundle no cliente e uma Vercel Function.
 |---|---|
 | `site/` | Output do deploy (gerado — não editar à mão) |
 | `src/` | TypeScript do cliente, compilado para `site/assets/js/app.js` |
-| `api/contact.ts` | Vercel Function que recebe o formulário de contato |
+| `api/contact.ts` | Handler do formulário de contato (Worker e Vercel Function) |
+| `worker/` | Worker do Cloudflare: `/api/*`, Range do vídeo e endereços de pasta |
+| `wrangler.jsonc` | Config do Cloudflare Workers |
 | `public/` | CSS próprio, copiado para `site/` no build |
-| `vercel.json` | Build, output, cabeçalhos e redirects |
+| `vercel.json` | Build, output, cabeçalhos e redirects (também geram o `_headers`/`_redirects` do Cloudflare) |
 | `tools/` | Crawler do mirror, conversor de imagens, build e verificadores |
 
 ## Comandos
@@ -29,6 +31,9 @@ npm run test:e2e   # formulário + UTMs num Chrome real, com webhook stub local
 npm run logo       # regenera as versões WebP da logo a partir do PNG
 npm run verify     # typecheck + referências + npm test
 npm run release    # mirror + optimize + build + verify, na ordem
+npm run cf:dev     # Worker local (wrangler dev), em http://localhost:8787
+npm run cf:deploy  # build + verify + deploy no Cloudflare Workers
+npm run cf:types   # regenera worker/worker-configuration.d.ts (após mudar o wrangler.jsonc)
 npm run dev        # vercel dev
 npm run deploy     # vercel --prod
 ```
@@ -48,6 +53,44 @@ node tools/scan-404.mjs      http://127.0.0.1:8905
 node tools/test-whatsapp.mjs http://127.0.0.1:8905
 node tools/test-hero.mjs     http://127.0.0.1:8905   # ou npm run test:hero
 ```
+
+## Deploy no Cloudflare Workers
+
+O site roda no Worker **`debony`** (conta Contato P12), com Workers Static
+Assets: os arquivos de `site/` saem direto da rede da Cloudflare, sem executar
+código. URL atual: https://debony.contato-097.workers.dev (com `X-Robots-Tag:
+noindex`, para não competir com o domínio nos buscadores).
+
+```bash
+npx wrangler login                       # uma vez por máquina
+npx wrangler secret put CONTACT_WEBHOOK  # URL do webhook do n8n (pede o valor)
+npm run cf:deploy                        # build + verify + upload
+```
+
+- **Config:** `wrangler.jsonc`. O Worker (`worker/index.ts`) só roda em
+  `/api/*` (o mesmo `api/contact.ts` da Vercel, lendo as variáveis por
+  `process.env`), no vídeo `.mp4` do hero (acrescenta o Range/206 que o
+  servidor de assets não tem e o Safari exige) e nos endereços de pasta.
+- **Endereços:** `html_handling: "none"` serve `/sobre-nos/index.html` direto,
+  e o Worker resolve `/`, `/sobre-nos/` e `/sobre-nos` para o `index.html` da
+  pasta. Tudo com 200 e sem redirecionar, como na Vercel: os links entre páginas
+  apontam para `index.html`, e o modo padrão do Cloudflare daria um 307 a cada
+  clique.
+- **Cabeçalhos e redirects:** `site/_headers` e `site/_redirects` são gerados
+  pelo build a partir do `vercel.json`. Mude o `vercel.json`; nunca os dois
+  arquivos.
+- **Secrets** (`CONTACT_WEBHOOK`; opcionais `RESEND_API_KEY`, `CONTACT_TO`,
+  `CONTACT_FROM`): só por `wrangler secret put` ou pelo painel, nunca no
+  repositório, que é público. Para testar localmente, crie um `.dev.vars`
+  (ignorado pelo git) e rode `npm run cf:dev`.
+- `GET /api/contact` mostra quais destinos estão configurados no deploy, sem
+  enviar nada.
+
+**Domínio:** `debonyusinagem.com.br` ainda aponta para a Vercel, com DNS fora da
+Cloudflare. Para o domínio passar ao Worker, a zona precisa estar na conta
+Cloudflare (troca de nameservers no registro do domínio). Depois disso, entra
+uma rota ou um domínio próprio no `wrangler.jsonc`. Até lá, a Vercel continua
+publicando o mesmo `site/` a cada push no `main`.
 
 ## Deploy na Vercel
 

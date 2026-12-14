@@ -4,3 +4,4 @@ release.log
 .vercel/
 .dev.vars
 *.tsbuildinfo
+.wrangler/
