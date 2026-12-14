@@ -234,6 +234,13 @@ function amostrarPonto(x: number, y: number, faixa: DOMRect): number | null {
 
   for (const el of document.elementsFromPoint(x, y)) {
     if (el.closest(IGNORAR)) continue;
+
+    // Camada que declara o próprio tom (data-fundo). É o véu azul-marinho do hero
+    // da home: um gradiente sobre foto e vídeo, que a leitura de cor e de pixels
+    // não compõe — ela veria só a fábrica clara por baixo.
+    const tom = el instanceof HTMLElement ? el.dataset['fundo'] : undefined;
+    if (tom === 'escuro' || tom === 'claro') return compor(tom === 'escuro' ? 0 : 1, sobreposicoes);
+
     const cs = getComputedStyle(el);
     if (cs.visibility === 'hidden' || parseFloat(cs.opacity) === 0) continue;
 

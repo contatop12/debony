@@ -12,6 +12,11 @@ import { cp, readdir, readFile, writeFile } from 'node:fs/promises';
 
 import { dirname, join, posix, relative, resolve, sep } from 'node:path';
 
+import { CENAS, COPY, FUNDO, PASTA as PASTA_HERO } from './hero-cenas.mjs';
+
+/** Dimensões das mídias do hero, gravadas por tools/gerar-hero.mjs (o build não usa sharp). */
+const HERO_MIDIA = JSON.parse(readFileSync(new URL('./hero-midia.json', import.meta.url), 'utf8'));
+
 const args = process.argv.slice(2);
 const outIndex = args.indexOf('--out');
 const OUT_DIR = resolve(outIndex !== -1 && args[outIndex + 1] ? args[outIndex + 1] : 'site');
@@ -222,7 +227,167 @@ const CUSTOMIZACOES = [
     // o que vier antes é um campo de telefone de um build anterior, e é descartado.
     substituto: (bloco) => campoTelefone() + bloco.slice(bloco.lastIndexOf('<div class="')),
   },
+  {
+    paginas: ['index.html'],
+    motivo: 'Nova primeira dobra da home: hero com vídeo da fábrica e vitrine de máquinas e peças (2026-12-14)',
+    /*
+     * Troca o container do slider Depicter (32fb90d) pelo hero de heroHtml(). O
+     * bloco vai até o container seguinte (9a6a536), que fica intacto. O padrão
+     * casa também o hero já inserido — delimitado pelo comentário de fechamento —
+     * para o build ser idempotente e atualizar o ?v= das mídias.
+     */
+    padrao:
+      /<div class="elementor-element elementor-element-32fb90d\b[\s\S]*?(?=<div class="elementor-element elementor-element-9a6a536\b)|<section data-debony="hero"[\s\S]*?<!-- \/debony-hero -->\s*/,
+    ausente: 'depicter-13-section',
+    presente: 'data-debony="hero"',
+    substituto: (_bloco, { rel }) => heroHtml(rel) + '\n\t\t',
+  },
+  {
+    paginas: ['index.html'],
+    motivo: 'Home sem os arquivos do Depicter, que só serviam ao slider antigo (2026-12-14)',
+    // CSS do player, fonte Open Sans 800 e CSS do slider 13, config e player JS.
+    padrao:
+      /\s*<link\b[^>]*\bid='depicter[^']*'[^>]*>|\s*<script id="depicter--player-js-before">[\s\S]*?<\/script>|\s*<script id="depicter--player-js"[^>]*><\/script>/g,
+    ausente: 'depicter',
+  },
+  {
+    paginas: ['index.html'],
+    motivo: 'Preload da foto de fundo do hero, o maior elemento da primeira tela (2026-12-14)',
+    // Logo depois do viewport: a foto começa a baixar junto com o CSS, sem esperar o
+    // parser chegar ao <body>. Casa os preloads de um build anterior para trocá-los.
+    padrao: /(<meta name="viewport"[^>]*>)(?:\s*<link rel="preload" as="image" data-debony="hero-fundo"[^>]*>)*/,
+    presente: 'data-debony="hero-fundo"',
+    substituto: (bloco, { rel }) => {
+      const viewport = /<meta name="viewport"[^>]*>/.exec(bloco)[0];
+      const f = fundoHero(rel);
+      return (
+        viewport +
+        `\n\t<link rel="preload" as="image" data-debony="hero-fundo" media="${f.mobileMedia}" href="${f.mobile}" fetchpriority="high">` +
+        `\n\t<link rel="preload" as="image" data-debony="hero-fundo" media="${f.desktopMedia}" href="${f.desktopSrc}" imagesrcset="${f.desktopSrcset}" imagesizes="100vw" fetchpriority="high">`
+      );
+    },
+  },
 ];
+
+// ---------------------------------------------------------------------------
+// Primeira dobra da home
+
+/** Até esta largura o hero empilha (título, descrição, CTAs, vitrine) e não usa vídeo. */
+const HERO_EMPILHA_ATE = 780;
+
+const escapar = (texto) =>
+  String(texto).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+function midiaHero(rel, arquivo) {
+  const caminho = `${PASTA_HERO}/${arquivo}`;
+  const d = HERO_MIDIA[arquivo];
+  if (!d) throw new Error(`hero: ${arquivo} sem dimensões em tools/hero-midia.json — rode tools/gerar-hero.mjs`);
+  return { url: `${rel(caminho)}?v=${versao(caminho)}`, largura: d.largura, altura: d.altura };
+}
+
+/** URLs da foto de fundo, usadas no <picture> e nos preloads (precisam ser idênticas). */
+function fundoHero(rel) {
+  const desktop = FUNDO.foto.desktop.map((w) => midiaHero(rel, `fabrica-${w}.webp`));
+  return {
+    mobile: midiaHero(rel, 'fabrica-mobile.webp').url,
+    mobileMedia: `(max-width: ${HERO_EMPILHA_ATE}px)`,
+    desktopMedia: `(min-width: ${HERO_EMPILHA_ATE + 1}px)`,
+    desktopSrc: desktop[0].url,
+    desktopSrcset: desktop.map((m) => `${m.url} ${m.largura}w`).join(', '),
+    desktop,
+  };
+}
+
+const ICONES = {
+  seta: '<svg width="12" height="11" viewBox="0 0 12 11" fill="none" aria-hidden="true"><path d="M1 .5h10m0 0v10m0-10L1 10.5" stroke="currentColor" stroke-width="1.4"/></svg>',
+  pausar: '<svg class="debony-icone-pausar" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 3h2.4v10H4.5zm4.6 0h2.4v10H9.1z" fill="currentColor"/></svg>',
+  tocar: '<svg class="debony-icone-tocar" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 2.8 13 8l-8 5.2z" fill="currentColor"/></svg>',
+  anterior: '<svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M15 9H3m0 0 5-5M3 9l5 5" stroke="currentColor" stroke-width="1.8"/></svg>',
+  proximo: '<svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M3 9h12m0 0-5-5m5 5-5 5" stroke="currentColor" stroke-width="1.8"/></svg>',
+};
+
+/**
+ * Hero da home: foto da fábrica (vídeo entra por cima no computador, via
+ * src/hero.ts), copy com os CTAs e a vitrine de processos.
+ *
+ * A primeira cena vai no HTML. As demais ficam em <template>: as imagens só são
+ * pedidas quando src/hero.ts clona o conteúdo, uma cena antes da troca. Sem JS,
+ * a primeira cena aparece normalmente.
+ */
+function heroHtml(rel) {
+  const total = CENAS.length;
+  const dois = (n) => String(n).padStart(2, '0');
+  const f = fundoHero(rel);
+  const video = midiaHero(rel, FUNDO.video.arquivo);
+  const maior = f.desktop.at(-1);
+
+  const img = (arquivo, alt) => {
+    const m = midiaHero(rel, arquivo);
+    return `<img src="${m.url}" width="${m.largura}" height="${m.altura}" alt="${escapar(alt)}" decoding="async">`;
+  };
+
+  const cenas = CENAS.map((cena, i) => {
+    const tipo = cena.fotos
+      ? `debony-cena--foto${cena.fotos.length > 1 ? ' debony-cena--triptico' : ''}`
+      : 'debony-cena--tecnica';
+    const conteudo = cena.fotos
+      ? cena.fotos.map((foto) => img(foto.arquivo, foto.alt)).join('')
+      : `<div class="debony-cena__maquina">${img(cena.maquina.arquivo, `Equipamento: ${cena.titulo}`)}</div>` +
+        `<div class="debony-cena__pecas">${img(cena.pecas.arquivo, `Peças fabricadas: ${cena.titulo}`)}</div>`;
+    const ativa = i === 0;
+    return (
+      `<div class="debony-cena ${tipo}${ativa ? ' is-ativa' : ''}" id="debony-cena-${i + 1}" role="group" ` +
+      `aria-roledescription="slide" aria-label="${i + 1} de ${total}: ${escapar(cena.titulo)}" ` +
+      `data-titulo="${escapar(cena.titulo)}"${ativa ? '' : ' hidden'}>` +
+      (ativa ? conteudo : `<template>${conteudo}</template>`) +
+      '</div>'
+    );
+  }).join('\n');
+
+  const opcoes = CENAS.map(
+    (cena, i) =>
+      `<button type="button" class="debony-vitrine__opcao" data-indice="${i}" aria-controls="debony-cena-${i + 1}" ` +
+      `aria-current="${i === 0}">${escapar(cena.rotulo)}</button>`,
+  ).join('');
+
+  return `<section data-debony="hero" class="debony-hero" aria-labelledby="debony-hero-titulo">
+<div class="debony-hero__fundo" aria-hidden="true">
+<picture>
+<source media="${f.mobileMedia}" srcset="${f.mobile}" width="${FUNDO.foto.mobile.largura}" height="${FUNDO.foto.mobile.altura}">
+<img class="debony-hero__foto" src="${f.desktopSrc}" srcset="${f.desktopSrcset}" sizes="100vw" width="${maior.largura}" height="${maior.altura}" alt="" fetchpriority="high">
+</picture>
+<video class="debony-hero__video" muted loop playsinline preload="none" disablepictureinpicture disableremoteplayback tabindex="-1" data-src="${video.url}"></video>
+</div>
+<div class="debony-hero__veu" data-fundo="escuro"></div>
+<div class="debony-hero__conteudo">
+<div class="debony-hero__copy">
+<h1 id="debony-hero-titulo" class="debony-hero__titulo">${escapar(COPY.titulo)}</h1>
+<p class="debony-hero__descricao">${escapar(COPY.descricao)}</p>
+<div class="debony-hero__acoes">
+<a class="debony-hero__cta" href="${rel(COPY.ctaPrincipalDestino)}">${escapar(COPY.ctaPrincipal)}</a>
+<a class="debony-hero__secundario" href="#vitrine">${escapar(COPY.ctaSecundario)} ${ICONES.seta}</a>
+</div>
+</div>
+<section class="debony-vitrine" id="vitrine" tabindex="-1" aria-roledescription="carrossel" aria-label="Vitrine de máquinas e peças">
+<div class="debony-vitrine__palco">
+${cenas}
+</div>
+<div class="debony-vitrine__legenda">
+<h2 class="debony-vitrine__titulo" aria-live="off">${escapar(CENAS[0].titulo)}</h2>
+<div class="debony-vitrine__controles">
+<span class="debony-vitrine__contador">01 / ${dois(total)}</span>
+<button type="button" class="debony-vitrine__botao" data-acao="pausar" aria-label="Pausar vitrine">${ICONES.pausar}${ICONES.tocar}</button>
+<button type="button" class="debony-vitrine__botao" data-acao="anterior" aria-label="Processo anterior">${ICONES.anterior}</button>
+<button type="button" class="debony-vitrine__botao" data-acao="proximo" aria-label="Próximo processo">${ICONES.proximo}</button>
+</div>
+</div>
+<div class="debony-vitrine__progresso" aria-hidden="true"><span></span></div>
+<div class="debony-vitrine__opcoes" role="group" aria-label="Escolher um processo">${opcoes}</div>
+</section>
+</div>
+<button type="button" class="debony-hero__controle-video" aria-label="Pausar vídeo de fundo" hidden>${ICONES.pausar}${ICONES.tocar}</button>
+</section><!-- /debony-hero -->`;
+}
 
 /**
  * Até qual breakpoint do Elementor o menu fica no hambúrguer. Acima dele, horizontal.

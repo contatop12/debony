@@ -78,7 +78,9 @@ async function posicionar(page, seletor, fracao) {
 
 // [página, seção, fração da altura, rótulo, modo esperado, altura da janela]
 const CASOS = [
-  ['', 'topo', 0, 'home: topo (slider branco com fotos em círculo)', 'claro'],
+  ['', 'topo', 0, 'home: topo (página branca, o hero começa abaixo do cabeçalho)', 'claro'],
+  // Faixa do hero acima da vitrine: só o véu azul-marinho, declarado por data-fundo.
+  ['', '[data-debony="hero"]', 0.08, 'home: hero (véu azul-marinho sobre foto/vídeo)', 'escuro'],
   ['', '[data-id="2c59f96"]', 0.5, 'home: seção branca', 'claro'],
   ['', '[data-id="18074a2"]', 0.75, 'home: slideshow de fotos (parte escura)', 'escuro'],
   ['', '[data-id="4445441"]', 0.5, 'home: seção azul', 'escuro'],

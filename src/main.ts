@@ -2,6 +2,7 @@ import { captureAttribution } from './attribution';
 import { initContactForms } from './contact-form';
 import { onReady } from './dom';
 import { initHeaderContrast } from './header-contrast';
+import { initHero } from './hero';
 import { initLightbox } from './lightbox';
 import { initSmoothAnchors } from './smooth-anchors';
 import { initWhatsApp } from './whatsapp';
@@ -11,6 +12,7 @@ captureAttribution();
 initHeaderContrast();
 
 onReady(() => {
+  initHero();
   initContactForms();
   initLightbox();
   initSmoothAnchors();
