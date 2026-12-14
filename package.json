@@ -19,7 +19,8 @@
     "logo": "node tools/gerar-logo.mjs",
     "test:menu": "node tools/test-menu.mjs",
     "test:cabecalho": "node tools/test-cabecalho.mjs",
-    "test:whatsapp": "node tools/test-whatsapp.mjs"
+    "test:whatsapp": "node tools/test-whatsapp.mjs",
+    "test:hero": "node tools/test-hero.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.20.2",

@@ -1,0 +1,97 @@
+{
+  "cena-01-a.webp": {
+    "largura": 420,
+    "altura": 690,
+    "bytes": 30238
+  },
+  "cena-01-b.webp": {
+    "largura": 420,
+    "altura": 690,
+    "bytes": 53032
+  },
+  "cena-01-c.webp": {
+    "largura": 420,
+    "altura": 690,
+    "bytes": 31378
+  },
+  "cena-02-maquina.webp": {
+    "largura": 581,
+    "altura": 247,
+    "bytes": 25524
+  },
+  "cena-02-pecas.webp": {
+    "largura": 340,
+    "altura": 256,
+    "bytes": 13640
+  },
+  "cena-03-maquina.webp": {
+    "largura": 640,
+    "altura": 630,
+    "bytes": 36136
+  },
+  "cena-03-pecas.webp": {
+    "largura": 560,
+    "altura": 434,
+    "bytes": 58120
+  },
+  "cena-04-maquina.webp": {
+    "largura": 640,
+    "altura": 590,
+    "bytes": 35594
+  },
+  "cena-04-pecas.webp": {
+    "largura": 560,
+    "altura": 524,
+    "bytes": 61500
+  },
+  "cena-05-maquina.webp": {
+    "largura": 720,
+    "altura": 478,
+    "bytes": 29498
+  },
+  "cena-05-pecas.webp": {
+    "largura": 266,
+    "altura": 355,
+    "bytes": 15628
+  },
+  "cena-06-maquina.webp": {
+    "largura": 720,
+    "altura": 431,
+    "bytes": 38668
+  },
+  "cena-06-pecas.webp": {
+    "largura": 428,
+    "altura": 205,
+    "bytes": 10698
+  },
+  "cena-07.webp": {
+    "largura": 1300,
+    "altura": 731,
+    "bytes": 52010
+  },
+  "cena-08.webp": {
+    "largura": 1300,
+    "altura": 730,
+    "bytes": 167184
+  },
+  "fabrica-1280.webp": {
+    "largura": 1280,
+    "altura": 853,
+    "bytes": 52982
+  },
+  "fabrica-1800.webp": {
+    "largura": 1800,
+    "altura": 1200,
+    "bytes": 79054
+  },
+  "fabrica-mobile.webp": {
+    "largura": 720,
+    "altura": 1200,
+    "bytes": 32140
+  },
+  "fabrica.mp4": {
+    "largura": 1200,
+    "altura": 528,
+    "bytes": 602422
+  }
+}

@@ -46,6 +46,7 @@ node tools/test-menu.mjs     http://127.0.0.1:8905
 node tools/test-cabecalho.mjs http://127.0.0.1:8905
 node tools/scan-404.mjs      http://127.0.0.1:8905
 node tools/test-whatsapp.mjs http://127.0.0.1:8905
+node tools/test-hero.mjs     http://127.0.0.1:8905   # ou npm run test:hero
 ```
 
 ## Deploy na Vercel
@@ -191,6 +192,10 @@ Vídeo cujo quadro não dá para ler — o de `/qualidade/` é YouTube, em ifram
 outro domínio — é tratado como escuro. Camadas de fundo do Elementor são
 procuradas também dentro de `.e-con-inner`, onde ficam nos containers "boxed".
 
+Camada com `data-fundo="escuro"` ou `"claro"` é lida pelo atributo, sem medir
+pixels. É o caso do véu azul-marinho do hero da home, um degradê sobre foto e
+vídeo cuja cor por trás do cabeçalho o script não teria como ler.
+
 Para diagnosticar no DevTools, o cabeçalho expõe `data-contraste`,
 `data-luminancia` (média) e `data-pontos` (cada ponto).
 
@@ -305,6 +310,40 @@ Em vigor:
   - O submenu "Sobre nós" abre por CSS no hover e no foco do teclado. O SmartMenus
     do Elementor inicializa na `<nav>`, mas não abria no hover nem pelo Tab.
 
+- **Home, primeira dobra** — o slider do Depicter foi trocado por um hero com
+  foto e vídeo da fábrica e uma vitrine de máquinas e peças (2026-12-14). O
+  pedido e a prévia aprovada (`debony-previa-com-video.html`) estão no Google
+  Docs "Ajuste - 1ª dobra - Site Debony".
+  - **Onde mexer:** textos, ordem das cenas, títulos e imagens ficam em
+    `tools/hero-cenas.mjs`. O markup sai de `heroHtml()` em `tools/build.mjs`,
+    o comportamento de `src/hero.ts` e o visual da seção "Home: primeira dobra"
+    de `public/assets/css/app.css`. O build também tira os CSS/JS do Depicter e
+    põe o `preload` da foto de fundo no `<head>`.
+  - **Mídia:** `node tools/gerar-hero.mjs --previa <arquivo da prévia>` gera
+    `public/assets/hero/` e `tools/hero-midia.json` (dimensões que o build usa
+    em `width`/`height`). Extrai as imagens e o vídeo da prévia sem executar o
+    JavaScript dela e usa o original do mirror quando é mais nítido. O vídeo
+    precisa do ffmpeg no PATH. Os arquivos gerados são versionados, como as
+    logos: o deploy não depende do sharp nem do ffmpeg.
+  - **Vídeo de fundo** (`fabrica.mp4`, 1200×528, 5 s em loop, sem áudio,
+    588 KB): só a partir de 781px de largura. O endereço entra depois do `load`
+    e com o hero na tela; até tocar, fica a foto. Não carrega com *reduzir
+    movimento*, economia de dados ou 2G, e a foto fica se o autoplay for
+    bloqueado ou o vídeo falhar. Pausa fora da tela e com a aba escondida.
+  - **Vitrine:** 8 cenas, troca a cada 6,2 s. A cena 1 vem no HTML; as outras
+    ficam em `<template>`, e cada uma só é baixada quando passa a ser a próxima.
+    Pausa com o mouse em cima, com foco de teclado, ao tocar e fora da tela; a
+    pausa pelo botão vale até o visitante retomar. Com *reduzir movimento* não
+    avança sozinha.
+  - **CTA principal:** `./contato/index.html`, o mesmo destino do botão do
+    cabeçalho; o lead e as UTMs seguem pelo formulário de lá.
+  - **Fonte:** a Montserrat vem do Google Fonts com `display=swap`. Enquanto
+    não chega, o hero usa Arial (Roboto no Android) ampliada para ocupar a mesma
+    largura (`@font-face` "Debony Montserrat …" no CSS), e as larguras do texto
+    estão em `em`, não em `ch`. Sem isso o título quebrava em outra quantidade
+    de linhas e o hero pulava quando a fonte trocava.
+  - `tools/test-hero.mjs` cobre isso tudo no Chrome em 360, 390, 768, 1024,
+    1280 e 1440px, inclusive contraste do texto em vários quadros do vídeo.
 
 ## Notas do clone
 
