@@ -368,18 +368,25 @@ Em vigor:
     JavaScript dela e usa o original do mirror quando é mais nítido. O vídeo
     precisa do ffmpeg no PATH. Os arquivos gerados são versionados, como as
     logos: o deploy não depende do sharp nem do ffmpeg.
-  - **Vídeo de fundo** (`fabrica.mp4`, 1200×528, 5 s em loop, sem áudio,
-    588 KB): só a partir de 781px de largura. O endereço entra depois do `load`
-    e com o hero na tela; até tocar, fica a foto. Não carrega com *reduzir
+  - **Vídeo de fundo** (5 s em loop, sem áudio): `fabrica.mp4` (1200×528,
+    588 KB) a partir de 781px de largura e, até 780px, `fabrica-celular.mp4`
+    (360×720, 242 KB), recorte em retrato do mesmo vídeo gerado pelo
+    `gerar-hero.mjs`. Se a largura muda (tablet girado), o JS troca o arquivo.
+    O endereço entra depois do `load` e com o hero na tela; até tocar, fica a
+    foto. Não carrega com *reduzir
     movimento*, economia de dados ou 2G, e a foto fica se o autoplay for
-    bloqueado ou o vídeo falhar. Pausa fora da tela e com a aba escondida.
+    bloqueado ou o vídeo falhar (Safari em modo de pouca energia, por exemplo).
+    Pausa fora da tela e com a aba escondida. O botão de pausa fica no canto
+    inferior esquerdo do hero; no celular, embaixo da vitrine.
   - **Vitrine:** 8 cenas, troca a cada 6,2 s. A cena 1 vem no HTML; as outras
     ficam em `<template>`, e cada uma só é baixada quando passa a ser a próxima.
     Pausa com o mouse em cima, com foco de teclado, ao tocar e fora da tela; a
     pausa pelo botão vale até o visitante retomar. Com *reduzir movimento* não
     avança sozinha.
-  - **CTA principal:** `./contato/index.html`, o mesmo destino do botão do
-    cabeçalho; o lead e as UTMs seguem pelo formulário de lá.
+  - **CTA:** um só, `./contato/index.html`, o mesmo destino do botão do
+    cabeçalho; o lead e as UTMs seguem pelo formulário de lá. O link
+    secundário "Explorar máquinas e peças" da prévia foi tirado a pedido do
+    cliente.
   - **Fonte:** a Montserrat vem do Google Fonts com `display=swap`. Enquanto
     não chega, o hero usa Arial (Roboto no Android) ampliada para ocupar a mesma
     largura (`@font-face` "Debony Montserrat …" no CSS), e as larguras do texto

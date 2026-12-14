@@ -9,8 +9,9 @@ import { $$ } from './dom';
  * oculta, e retoma de onde parou. A pausa pelo botão só é desfeita pelo botão.
  * Com "reduzir movimento" a vitrine começa parada e as transições ficam simples.
  *
- * Vídeo de fundo: só no computador, depois do load, com o hero visível e sem
- * economia de dados. Até ele tocar — ou se nunca tocar — fica a foto.
+ * Vídeo de fundo: depois do load, com o hero visível, sem "reduzir movimento" e
+ * sem economia de dados. No computador o arquivo largo; até 780px um recorte em
+ * retrato, mais leve. Até ele tocar — ou se nunca tocar — fica a foto.
  */
 
 const DURACAO_MS = 6200;
@@ -290,9 +291,6 @@ function initVitrine(hero: HTMLElement, visibilidade: Visibilidade): void {
     palco.style.setProperty('--y', '0');
   });
 
-  // O link "Explorar máquinas e peças" leva o foco junto com a rolagem.
-  hero.querySelector('.debony-hero__secundario')?.addEventListener('click', () => vitrine.focus({ preventScroll: true }));
-
   atualizarBotao();
   reiniciarRelogio();
   // A segunda cena carrega depois da página, sem disputar banda com a primeira dobra.
@@ -310,11 +308,14 @@ interface Conexao extends EventTarget {
 function initVideoDeFundo(hero: HTMLElement, visibilidade: Visibilidade): void {
   const video = hero.querySelector<HTMLVideoElement>('.debony-hero__video');
   const botao = hero.querySelector<HTMLButtonElement>('.debony-hero__controle-video');
-  const fonte = video?.dataset['src'];
-  if (!video || !botao || !fonte) return;
+  const fonteLarga = video?.dataset['src'];
+  const fonteCelular = video?.dataset['srcCelular'];
+  if (!video || !botao || !fonteLarga) return;
 
-  // Mesmo corte do CSS: até 780px o hero empilha e o vídeo nem é pedido.
-  const telaGrande = matchMedia('(min-width: 781px)');
+  // Mesmo corte do CSS: até 780px o hero empilha e usa o recorte em retrato
+  // do vídeo, mais leve e do formato da tela.
+  const celular = matchMedia('(max-width: 780px)');
+  const fonte = () => (celular.matches && fonteCelular ? fonteCelular : fonteLarga);
   const conexao = (navigator as Navigator & { connection?: Conexao }).connection;
   let liberado = false;
   let falhou = false;
@@ -322,7 +323,6 @@ function initVideoDeFundo(hero: HTMLElement, visibilidade: Visibilidade): void {
   let tocou = false;
 
   const permitido = () =>
-    telaGrande.matches &&
     !reduzirMovimento.matches &&
     !falhou &&
     !conexao?.saveData &&
@@ -349,9 +349,13 @@ function initVideoDeFundo(hero: HTMLElement, visibilidade: Visibilidade): void {
       return;
     }
     if (!liberado) return;
-    if (!video!.getAttribute('src')) {
+    const desejada = fonte();
+    if (video!.getAttribute('src') !== desejada) {
       if (!visibilidade.visivel()) return; // a URL só entra com o hero à vista
-      video!.src = fonte!;
+      // Troca de formato (tablet girado): volta à foto até o outro vídeo tocar.
+      tocou = false;
+      video!.classList.remove('is-tocando');
+      video!.src = desejada;
     }
     if (pausadoPeloBotao || !visibilidade.visivel()) {
       video!.pause();
@@ -378,7 +382,7 @@ function initVideoDeFundo(hero: HTMLElement, visibilidade: Visibilidade): void {
   });
 
   visibilidade.aoMudar(atualizar);
-  telaGrande.addEventListener('change', atualizar);
+  celular.addEventListener('change', atualizar);
   reduzirMovimento.addEventListener('change', atualizar);
   conexao?.addEventListener?.('change', atualizar);
 

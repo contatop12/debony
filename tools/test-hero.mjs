@@ -4,19 +4,21 @@
  * - Copy, H1 único e destinos dos CTAs (orçamento = página do formulário).
  * - Cabeçalho branco no topo, hero logo abaixo dele e cabeçalho escuro por cima
  *   do hero depois de rolar.
- * - Vídeo de fundo: só no computador, pedido depois do load, entra quando toca,
- *   pausa pelo botão (e a pausa sobrevive à troca de aba), pausa fora da tela;
- *   com autoplay bloqueado ou arquivo com erro fica a foto.
- * - Rede: celular e "reduzir movimento" não pedem o vídeo.
+ * - Vídeo de fundo: arquivo largo no computador e recorte em retrato (mais leve)
+ *   até 780px; pedido depois do load, entra quando toca, pausa pelo botão (e a
+ *   pausa sobrevive à troca de aba), pausa fora da tela; com autoplay bloqueado
+ *   ou arquivo com erro fica a foto; troca de arquivo quando a largura muda.
+ * - Rede: com "reduzir movimento" nenhum vídeo é pedido (computador e celular).
  * - Vitrine: avanço automático, setas, seleção direta, volta da 8 para a 1,
  *   teclado, gesto no celular, pausa no hover, no foco de teclado, fora da tela
  *   e pelo botão (respeitada depois de trocar de aba), cenas carregadas só
  *   quando necessário e item ativo visível na faixa.
- * - Âncora "Explorar máquinas e peças" (inclusive no celular).
+ * - Sem o link secundário "Explorar máquinas e peças": o hero tem um só CTA.
  * - 360, 390, 768, 1024 e 1440 px: sem rolagem lateral, CTA na primeira tela em
- *   390 × 844, nada cortado; CLS durante as trocas.
- * - Contraste do título, da descrição e do link secundário em vários quadros do
- *   vídeo e sobre a foto, medido nos pixels de fundo.
+ *   390 × 844, nada cortado; CLS durante as trocas. No celular o botão do vídeo
+ *   não cobre o texto, o CTA nem a vitrine.
+ * - Contraste do título e da descrição em vários quadros do vídeo e sobre a
+ *   foto, em 1440, 1024 e 390 px, medido nos pixels de fundo.
  * - Fonte reserva (Arial e Roboto ajustadas): mesmo layout que a Montserrat, para
  *   o hero não pular quando a fonte do Google chega.
  *
@@ -101,6 +103,8 @@ const clicar = async (page, seletor) => {
 };
 
 const ehVideo = (url) => /\.mp4(\?|$)/.test(url);
+/** Nome do arquivo, sem a pasta e sem o ?v= de versão. */
+const nomeArquivo = (url) => url.split('/').pop().split('?')[0];
 
 const browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new' });
 
@@ -114,13 +118,14 @@ const browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new'
     h1s: [...document.querySelectorAll('h1')].map((h) => h.textContent.trim()),
     descricao: document.querySelector('.debony-hero__descricao').textContent,
     cta: [document.querySelector('.debony-hero__cta').textContent, document.querySelector('.debony-hero__cta').getAttribute('href')],
-    secundario: [document.querySelector('.debony-hero__secundario').textContent.trim(), document.querySelector('.debony-hero__secundario').getAttribute('href')],
+    linksNoHero: [...document.querySelectorAll('.debony-hero__copy a')].map((a) => a.textContent.trim()),
+    explorar: document.querySelector('[data-debony="hero"]').textContent.includes('Explorar máquinas'),
     cabecalhoCta: document.querySelector('.elementor-element-2f8444d a').getAttribute('href'),
   }));
   check('um único H1, com a copy nova', copy.h1s.length === 1 && copy.h1s[0] === 'Usinagem de precisão para peças sob desenho', JSON.stringify(copy.h1s));
   check('descrição', copy.descricao === 'Fabricamos componentes conforme as especificações do seu projeto, com controle dimensional e rastreabilidade.');
   check('CTA principal leva ao mesmo destino de orçamento do cabeçalho', copy.cta[0] === 'Solicitar orçamento' && copy.cta[1] === copy.cabecalhoCta, `${copy.cta[1]} = ${copy.cabecalhoCta}`);
-  check('CTA secundário leva à vitrine', copy.secundario[0] === 'Explorar máquinas e peças' && copy.secundario[1] === '#vitrine');
+  check('sem o link "Explorar máquinas e peças": um só CTA no texto do hero', !copy.explorar && copy.linksNoHero.length === 1, JSON.stringify(copy.linksNoHero));
   check('sem o seletor "Ver fundo com foto" da prévia', !(await page.evaluate(() => document.body.innerText.includes('Ver fundo com'))));
 
   const topo = await page.evaluate((HEADER) => {
@@ -133,6 +138,7 @@ const browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new'
 
   // Vídeo
   check('vídeo toca no computador', await tocandoVideo(page));
+  check('computador usa o vídeo largo', nomeArquivo((await video(page)).src ?? '') === 'fabrica.mp4', (await video(page)).src);
   const tempos = await page.evaluate(() => {
     const nav = performance.getEntriesByType('navigation')[0];
     const mp4 = performance.getEntriesByType('resource').find((r) => /\.mp4/.test(r.name));
@@ -210,7 +216,7 @@ const browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new'
   check('ao sair, a rotação retoma', await esperarAte(page, (c) => document.querySelector('.debony-vitrine__contador').textContent !== c, s.contador, DURACAO + 1500));
 
   // Teclado: Tab até a vitrine, setas trocam a cena, foco pausa a rotação.
-  await page.focus('.debony-hero__secundario');
+  await page.focus('.debony-hero__cta');
   await page.keyboard.press('Tab');
   const foco = await page.evaluate(() => document.activeElement.closest('.debony-vitrine') !== null);
   check('Tab entra na vitrine', foco);
@@ -240,16 +246,6 @@ const browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new'
   await page.mouse.move(5, 890);
   check('botão retoma a vitrine', await esperarAte(page, (c) => document.querySelector('.debony-vitrine__contador').textContent !== c, s.contador, DURACAO + 1500));
 
-  // Âncora
-  await page.click('.debony-hero__secundario');
-  await espera(1500);
-  const ancora = await page.evaluate((HEADER) => ({
-    topo: document.querySelector('#vitrine').getBoundingClientRect().top,
-    cab: document.querySelector(HEADER).getBoundingClientRect().bottom,
-    foco: document.activeElement.id,
-  }), HEADER);
-  check('"Explorar máquinas e peças" leva à vitrine, abaixo do cabeçalho', Math.abs(ancora.topo - (ancora.cab + 16)) < 4 && ancora.foco === 'vitrine', JSON.stringify(ancora));
-
   const cls = await page.evaluate(() => window.__cls);
   check('layout estável durante as trocas (CLS)', cls < 0.01, cls.toFixed(4));
   const lateral = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -260,7 +256,7 @@ const browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new'
 // ---------------------------------------------------------------------------
 // Contraste: fundo atrás do texto em quadros do vídeo e na foto
 {
-  console.log('\n# Contraste (computador 1440 × 900 e 1024 × 768)');
+  console.log('\n# Contraste (1440 × 900, 1024 × 768 e celular 390 × 844)');
   const lum = (r, g, b) => {
     const c = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
     return 0.2126 * c(r) + 0.7152 * c(g) + 0.0722 * c(b);
@@ -268,13 +264,14 @@ const browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new'
   const ALVOS = [
     ['título', '.debony-hero__titulo', [255, 255, 255], 3],
     ['descrição', '.debony-hero__descricao', [0xc4, 0xd0, 0xe5], 4.5],
-    ['link secundário', '.debony-hero__secundario', [0xdc, 0xe6, 0xff], 4.5],
   ];
-  for (const [largura, altura] of [[1440, 900], [1024, 768]]) {
-    const { page } = await abrir(browser, { largura, altura });
-    await tocandoVideo(page);
+  for (const [largura, altura, mobile] of [[1440, 900, false], [1024, 768, false], [390, 844, true]]) {
+    const { page } = await abrir(browser, { largura, altura, mobile });
+    const tocou = await tocandoVideo(page);
+    const arquivo = nomeArquivo((await video(page)).src ?? '');
+    check(`${largura}px: quadros medidos no vídeo certo`, tocou && arquivo === (largura > 780 ? 'fabrica.mp4' : 'fabrica-celular.mp4'), arquivo);
     // Texto transparente: o print mostra só o fundo atrás dele.
-    await page.addStyleTag({ content: '.debony-hero__copy *{color:transparent!important}.debony-hero__copy svg{visibility:hidden}.debony-whatsapp{display:none!important}' });
+    await page.addStyleTag({ content: '.debony-hero__copy *{color:transparent!important;text-shadow:none!important}.debony-hero__copy svg{visibility:hidden}.debony-whatsapp{display:none!important}' });
     const caixas = await page.evaluate((alvos) => alvos.map(([, sel]) => {
       const r = document.querySelector(sel).getBoundingClientRect();
       return { x: r.x, y: r.y, width: r.width, height: r.height };
@@ -379,10 +376,33 @@ const browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new'
 {
   console.log('\n# Celular 390 × 844');
   const { page, pedidos } = await abrir(browser, { largura: 390, altura: 844, mobile: true });
-  await espera(4000);
-  check('vídeo não é pedido no celular', !pedidos.some(ehVideo) && !(await video(page)).src);
   const fundo = await page.$eval('.debony-hero__foto', (img) => img.currentSrc);
   check('fundo usa a foto recortada para celular', fundo.includes('fabrica-mobile'), fundo.split('/').pop());
+  check('vídeo toca no celular', await tocandoVideo(page));
+  const videos = pedidos.filter(ehVideo).map(nomeArquivo);
+  check('celular pede só o recorte em retrato do vídeo', videos.length > 0 && videos.every((n) => n === 'fabrica-celular.mp4'), videos.join(', '));
+  const temposCel = await page.evaluate(() => {
+    const nav = performance.getEntriesByType('navigation')[0];
+    const mp4 = performance.getEntriesByType('resource').find((r) => /\.mp4/.test(r.name));
+    return { load: nav.loadEventEnd, video: mp4?.startTime };
+  });
+  check('vídeo do celular pedido só depois do load', temposCel.video > temposCel.load, `load ${temposCel.load.toFixed(0)}ms, vídeo ${temposCel.video?.toFixed(0)}ms`);
+  // O botão do vídeo fica num canto livre: não cobre texto, CTA nem vitrine.
+  const sobreposto = await page.evaluate(() => {
+    const b = document.querySelector('.debony-hero__controle-video').getBoundingClientRect();
+    const hero = document.querySelector('[data-debony="hero"]').getBoundingClientRect();
+    const bate = (r) => !(b.right <= r.left || b.left >= r.right || b.bottom <= r.top || b.top >= r.bottom);
+    const colide = ['.debony-hero__titulo', '.debony-hero__descricao', '.debony-hero__cta', '.debony-vitrine']
+      .filter((s) => bate(document.querySelector(s).getBoundingClientRect()));
+    return { colide, dentro: b.top >= hero.top && b.right <= hero.right, tamanho: [b.width, b.height] };
+  });
+  check('botão do vídeo no celular: dentro do hero, sem cobrir conteúdo, alvo de toque ≥ 44px', sobreposto.colide.length === 0 && sobreposto.dentro && Math.min(...sobreposto.tamanho) >= 44, JSON.stringify(sobreposto));
+  await page.tap('.debony-hero__controle-video');
+  await espera(300);
+  check('toque no botão pausa o vídeo do celular', (await video(page)).pausado);
+  await page.tap('.debony-hero__controle-video');
+  await espera(500);
+  check('toque no botão retoma o vídeo do celular', !(await video(page)).pausado);
   const medidas = await page.evaluate(() => {
     const cta = document.querySelector('.debony-hero__cta');
     const h1 = document.querySelector('.debony-hero__titulo');
@@ -392,7 +412,7 @@ const browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new'
   });
   check('CTA principal na primeira tela', medidas.ctaFundo <= 844, `${medidas.ctaFundo.toFixed(0)}px`);
   check('CTA e título sem corte', !medidas.ctaCorta && !medidas.h1Corta && medidas.ctaLinhas <= 2);
-  check('ordem: título, descrição, CTAs, vitrine', medidas.ordem.every((y, i, a) => i === 0 || y > a[i - 1]), medidas.ordem.map((y) => y.toFixed(0)).join(' < '));
+  check('ordem: título, descrição, CTA, vitrine', medidas.ordem.every((y, i, a) => i === 0 || y > a[i - 1]), medidas.ordem.map((y) => y.toFixed(0)).join(' < '));
 
   // Gesto
   const palco = await page.$eval('.debony-vitrine__palco', (el) => { const r = el.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
@@ -416,13 +436,26 @@ const browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new'
   check('deslizar para a direita volta', (await vitrine(page)).contador === s0);
 
   if (PRINTS) await page.screenshot({ path: `${PRINTS}/hero-390.png` });
-  await page.tap('.debony-hero__secundario');
-  await espera(1500);
-  const ancora = await page.evaluate((HEADER) => ({ topo: document.querySelector('#vitrine').getBoundingClientRect().top, cab: document.querySelector(HEADER).getBoundingClientRect().bottom }), HEADER);
-  check('âncora da vitrine no celular, abaixo do cabeçalho', Math.abs(ancora.topo - (ancora.cab + 16)) < 4, JSON.stringify(ancora));
   const lateral = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   check('sem rolagem lateral', lateral <= 0, `${lateral}px`);
   await page.close();
+
+  // Celular com "reduzir movimento": nenhum vídeo, só a foto.
+  const { page: p2, pedidos: pedidos2 } = await abrir(browser, { largura: 390, altura: 844, mobile: true, movimento: 'reduce' });
+  await espera(4000);
+  check('celular com reduzir movimento não pede vídeo', !pedidos2.some(ehVideo) && !(await video(p2)).src);
+  await p2.close();
+
+  // Mudar a largura (tablet girado, janela redimensionada) troca o arquivo.
+  const { page: p3 } = await abrir(browser, { largura: 1024, altura: 768 });
+  await tocandoVideo(p3);
+  await p3.setViewport({ width: 700, height: 1000, deviceScaleFactor: 1 });
+  const trocou = await esperarAte(p3, () => {
+    const v = document.querySelector('.debony-hero__video');
+    return /\/fabrica-celular\.mp4(\?|$)/.test(v.getAttribute('src')) && v.classList.contains('is-tocando');
+  }, undefined, 10000);
+  check('estreitar a janela troca para o vídeo em retrato, que volta a tocar', trocou, (await video(p3)).src);
+  await p3.close();
 }
 
 // ---------------------------------------------------------------------------
@@ -445,10 +478,11 @@ const browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new'
         cortes,
       };
     }, HEADER);
-    const pediuVideo = pedidos.some(ehVideo);
+    const esperado = largura > 780 ? 'fabrica.mp4' : 'fabrica-celular.mp4';
+    const videos = [...new Set(pedidos.filter(ehVideo).map(nomeArquivo))];
     check(`${largura}px: sem rolagem lateral, hero encaixado no cabeçalho, nada cortado`, m.lateral <= 0 && m.encaixe < 1 && m.cortes.length === 0, JSON.stringify(m));
     check(`${largura}px: CTA principal na primeira tela`, m.ctaFundo <= altura, `${m.ctaFundo.toFixed(0)}px de ${altura}`);
-    check(`${largura}px: vídeo ${largura > 780 ? 'pedido' : 'não pedido'}`, pediuVideo === largura > 780);
+    check(`${largura}px: pede só ${esperado}`, videos.length === 1 && videos[0] === esperado, videos.join(', ') || 'nenhum');
     if (PRINTS) await page.screenshot({ path: `${PRINTS}/hero-${largura}.png` });
     await page.close();
   }
